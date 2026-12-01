@@ -21,10 +21,10 @@ This ML pipeline provides three core functionalities:
 pip install -r requirements.txt
 
 # Train the models
-python train_enhanced_pipeline.py
+python train_simple_pipeline.py
 
 # Test the system
-python demo_enhanced_pipeline.py
+python demo_simple_pipeline.py
 ```
 
 ## 🔧 Core Components
@@ -150,10 +150,10 @@ self.thresholds = {
 ### Local Development
 ```bash
 # Train models
-python train_enhanced_pipeline.py
+python train_simple_pipeline.py
 
 # Test system
-python demo_enhanced_pipeline.py
+python demo_simple_pipeline.py
 ```
 
 ### Production Use

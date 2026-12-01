@@ -1,305 +1,139 @@
-# Prepora - AI-Powered Interview Preparation Platform
-
 <div align="center">
   <h1>🎯 Prepora</h1>
-  <p><strong>Master your job interviews with AI-powered voice interviews and real-time feedback</strong></p>
-  
-  <div>
-    <img src="https://img.shields.io/badge/-Next.js-black?style=for-the-badge&logoColor=white&logo=nextdotjs&color=black" alt="Next.js" />
-    <img src="https://img.shields.io/badge/-Firebase-black?style=for-the-badge&logoColor=white&logo=firebase&color=DD2C00" alt="Firebase" />
-    <img src="https://img.shields.io/badge/-Tailwind_CSS-black?style=for-the-badge&logoColor=white&logo=tailwindcss&color=06B6D4" alt="Tailwind CSS" />
-    <img src="https://img.shields.io/badge/-Python-black?style=for-the-badge&logoColor=white&logo=python&color=3776AB" alt="Python" />
-    <img src="https://img.shields.io/badge/-ElevenLabs-black?style=for-the-badge&logoColor=white&logo=elevenlabs&color=000000" alt="ElevenLabs" />
-    </div>
+  <p><strong>AI voice mock interviews with ML-picked questions and scored feedback</strong></p>
+
+  <img src="https://img.shields.io/badge/-Next.js_15-black?style=for-the-badge&logo=nextdotjs&logoColor=white" alt="Next.js" />
+  <img src="https://img.shields.io/badge/-TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/-Python-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python" />
+  <img src="https://img.shields.io/badge/-scikit--learn-F7931E?style=for-the-badge&logo=scikitlearn&logoColor=white" alt="scikit-learn" />
+  <img src="https://img.shields.io/badge/-Firebase-DD2C00?style=for-the-badge&logo=firebase&logoColor=white" alt="Firebase" />
 </div>
 
-## 📋 Table of Contents
+---
 
-- [Overview](#overview)
-- [Features](#features)
-- [Tech Stack](#tech-stack)
-- [Architecture](#architecture)
-- [Getting Started](#getting-started)
-- [Environment Setup](#environment-setup)
-- [Usage](#usage)
-- [Project Structure](#project-structure)
-- [Contributing](#contributing)
-- [License](#license)
+## Overview
 
-## 🚀 Overview
+Prepora runs a spoken mock interview. You pick a role, experience level, tech stack and interview type. An AI interviewer asks questions out loud, you answer by voice, and you get scored feedback on both content and delivery.
 
-Prepora is an intelligent interview preparation platform that combines machine learning models with advanced voice technology to provide realistic, AI-driven mock interviews. Users can practice with custom-generated questions based on their target role, experience level, and tech stack, receiving instant feedback and detailed analysis of their performance.
+The questions and scores come from Python ML models in `ml_models/`, which the Next.js API routes call. Most interview apps send everything to an LLM instead.
 
-## ✨ Features
+## Features
 
-### 🎤 **Voice Interview Experience**
-- **AI Voice Interviewer**: Conduct interviews with ElevenLabs-powered natural-sounding AI voices
-- **Real-time Speech Recognition**: Web Speech API integration for seamless voice interaction
-- **Voice Tone Selection**: Choose from multiple AI voice personalities and tones
-- **Smart Conversation Flow**: AI automatically progresses through questions while maintaining natural dialogue
+- **Voice interview:** questions are spoken with ElevenLabs / Deepgram text-to-speech, and answers are transcribed with Deepgram speech-to-text (browser Web Speech API as a fallback)
+- **ML question selection:** a TF-IDF + cosine-similarity recommender picks questions that match the role, stack, difficulty and interview type
+- **Speech scoring:** each answer is scored for filler words, repetition, pauses, speaking pace, vocabulary richness and structure
+- **Outcome prediction:** a Random Forest / Logistic Regression model, trained on about 53k candidate interview records, predicts how the interview would go
+- **Dashboard:** Firebase Auth sign-in, onboarding, past interviews with a feedback page for each, analytics, achievements and a profile page
 
-### 🤖 **ML-Powered Intelligence**
-- **Dynamic Question Generation**: Python ML models generate role-specific interview questions
-- **Speech Analysis**: Real-time analysis of speech patterns, filler words, and response quality
-- **Personalized Feedback**: AI-generated comprehensive feedback with scoring across multiple categories
-- **Adaptive Questioning**: Questions tailored to job role, experience level, and tech stack
+## How the ML works
 
-### 🎯 **Interview Management**
-- **Custom Interview Creation**: Multi-step form to configure interview parameters
-- **Progress Tracking**: Monitor interview completion and performance metrics
-- **Historical Data**: Access to past interviews and feedback for continuous improvement
-- **Responsive Dashboard**: Modern UI for managing interviews and viewing results
+| Model | File | Data | Method |
+|---|---|---|---|
+| Question recommender | `ml_models/question_recommender.py` | `dataset/Software Questions.csv` (~380 questions, with category + difficulty) | Text cleaning → TF-IDF (1,000 features) → cosine similarity, filtered by category and difficulty |
+| Interview predictor | `ml_models/interview_predictor.py` | `dataset/Data - Base.csv` (~53k candidate records: fluency, confidence and other ratings) | Random Forest (100 trees, depth 10) and Logistic Regression on an 80/20 split; the more accurate one is kept |
+| Speech analyzer | `ml_models/speech_analyzer.py` | Transcribed answer text + duration | Filler-word rate, repetition, pause rate, words per minute, vocabulary and sentence-structure checks → quality and confidence scores |
 
-### 🔐 **User Experience**
-- **Authentication System**: Firebase Auth integration for secure user management
-- **Responsive Design**: Mobile-first design that works across all devices
-- **Modern UI/UX**: Clean, intuitive interface built with Tailwind CSS and shadcn/ui
-- **Real-time Updates**: Live feedback and progress indicators throughout the interview
+`ml_models/train_simple_pipeline.py` trains all three models and saves them as `.pkl` files in `ml_models/trained_models/`. The API routes run the Python scripts (`generate_questions.py`, `analyze_speech.py`, `interview_predictor.py`) as subprocesses. More detail is in [`ml_models/README.md`](ml_models/README.md) and [`HOW_ML_MODELS_WORK.md`](HOW_ML_MODELS_WORK.md).
 
-## 🛠️ Tech Stack
+## Tech stack
 
-### **Frontend**
-- **Next.js 15**: React framework with App Router and server components
-- **TypeScript**: Type-safe development
-- **Tailwind CSS**: Utility-first CSS framework
-- **shadcn/ui**: Modern component library
+| Area | Tools |
+|---|---|
+| Frontend | Next.js 15 (App Router), TypeScript, Tailwind CSS, shadcn/ui |
+| ML | Python, pandas, scikit-learn, NLTK / TextBlob |
+| Voice | Deepgram (speech-to-text + text-to-speech), ElevenLabs (text-to-speech) |
+| Data & auth | Firebase Firestore, Firebase Auth, Firebase Admin SDK |
 
-### **Backend & AI**
-- **Python ML Models**: Custom-trained models for question generation and speech analysis
-- **ElevenLabs API**: High-quality text-to-speech synthesis
-- **Web Speech API**: Browser-native speech recognition
-- **Next.js API Routes**: Serverless backend functions
-
-### **Database & Auth**
-- **Firebase Firestore**: NoSQL database for interview data
-- **Firebase Auth**: User authentication and management
-- **Firebase Admin SDK**: Server-side Firebase operations
-
-### **Development Tools**
-- **ESLint**: Code quality and consistency
-- **PostCSS**: CSS processing
-- **Git**: Version control
-
-## 🏗️ Architecture
-
-```
-Prepora/
-├── app/                    # Next.js App Router
-│   ├── (auth)/           # Authentication routes
-│   ├── (root)/           # Protected routes
-│   ├── api/              # API endpoints
-│   └── globals.css       # Global styles
-├── components/            # React components
-│   ├── ui/               # Reusable UI components
-│   ├── VoiceInterview.tsx # Core interview component
-│   └── InterviewForm.tsx # Interview creation form
-├── lib/                   # Utility functions and actions
-├── ml_models/            # Python ML scripts
-├── firebase/             # Firebase configuration
-└── types/                # TypeScript definitions
-```
-
-## 🚀 Getting Started
+## Getting started
 
 ### Prerequisites
 
-- **Node.js** 18+ and **npm** 8+
-- **Python** 3.8+ with pip
-- **Git** for version control
-- **Firebase** project account
-- **ElevenLabs** API key
+- Node.js 18+
+- Python 3.8+
+- A Firebase project, plus Deepgram and ElevenLabs API keys
 
-### Installation
+### 1. Clone and install
 
-1. **Clone the repository**
-   ```bash
-   git clone <your-repo-url>
-   cd prepora
-   ```
-
-2. **Install dependencies**
 ```bash
+git clone https://github.com/Harsh-Tandel27/prepora.git
+cd prepora
 npm install
 ```
 
-3. **Set up Python environment**
-   ```bash
-   cd ml_models
-   python -m venv venv
-   source venv/bin/activate  # On Windows: venv\Scripts\activate
-   pip install -r requirements.txt
-   cd ..
-   ```
+### 2. Set up the Python models
 
-4. **Environment configuration**
-   ```bash
-   cp .env.example .env.local
-   # Edit .env.local with your credentials
-   ```
+The API routes call `ml_models/venv_mac/bin/python`, so the virtual environment **must be named `venv_mac`**:
 
-5. **Run the development server**
+```bash
+cd ml_models
+python3 -m venv venv_mac
+source venv_mac/bin/activate
+pip install -r requirements.txt
+python train_simple_pipeline.py   # writes the .pkl files to ml_models/trained_models/
+cd ..
+```
+
+> On Windows, the routes need `venv_mac/Scripts/python.exe` instead. Either edit the path in `app/api/**/route.ts`, or use WSL.
+
+### 3. Environment variables
+
+Create a `.env.local` file in the project root:
+
+```env
+# Firebase (client)
+NEXT_PUBLIC_FIREBASE_API_KEY=
+NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=
+NEXT_PUBLIC_FIREBASE_PROJECT_ID=
+NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=
+NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=
+NEXT_PUBLIC_FIREBASE_APP_ID=
+NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID=
+
+# Firebase Admin (server)
+FIREBASE_ADMIN_PROJECT_ID=
+FIREBASE_ADMIN_CLIENT_EMAIL=
+FIREBASE_ADMIN_PRIVATE_KEY=
+
+# Voice
+DEEPGRAM_API_KEY=
+NEXT_PUBLIC_ELEVENLABS_API_KEY=
+
+# App
+NEXT_PUBLIC_BASE_URL=http://localhost:3000
+```
+
+### 4. Run
+
 ```bash
 npm run dev
 ```
 
-6. **Open your browser**
-   Navigate to [http://localhost:3000](http://localhost:3000)
+Open [http://localhost:3000](http://localhost:3000).
 
-## 🔧 Environment Setup
+## Usage
 
-Create a `.env.local` file in the root directory:
+1. Sign up and open **Create Interview**.
+2. Choose the role, level, tech stack, interview type (technical, behavioral, system design, case study or mixed) and number of questions.
+3. Start the interview. Listen to each question, answer out loud, and submit when you're done.
+4. Open the feedback page to see your content scores, your speech-quality and confidence scores, and the predicted outcome.
 
-```env
-# ElevenLabs Configuration
-NEXT_PUBLIC_ELEVENLABS_API_KEY=your_elevenlabs_api_key
-
-# Firebase Configuration (Client-side)
-NEXT_PUBLIC_FIREBASE_API_KEY=your_firebase_api_key
-NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
-NEXT_PUBLIC_FIREBASE_PROJECT_ID=your_project_id
-NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET=your_project.appspot.com
-NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
-NEXT_PUBLIC_FIREBASE_APP_ID=your_app_id
-
-# Firebase Admin Configuration (Server-side)
-FIREBASE_ADMIN_PROJECT_ID=your_project_id
-FIREBASE_ADMIN_CLIENT_EMAIL=your_service_account_email
-FIREBASE_ADMIN_PRIVATE_KEY=your_private_key
-FIREBASE_ADMIN_PRIVATE_KEY_ID=your_private_key_id
-```
-
-### Getting API Keys
-
-1. **Firebase**: Create a project at [Firebase Console](https://console.firebase.google.com/)
-2. **ElevenLabs**: Sign up at [ElevenLabs](https://elevenlabs.io/) for TTS API access
-
-## 📱 Usage
-
-### Creating an Interview
-
-1. **Navigate** to the interview creation page
-2. **Select** job role, experience level, and tech stack
-3. **Choose** interview type (technical, behavioral, or mixed)
-4. **Set** number of questions (5-20)
-5. **Submit** to generate custom questions
-
-### Conducting an Interview
-
-1. **Start** the voice interview
-2. **Listen** to AI-generated questions
-3. **Answer** using your voice (speech recognition active)
-4. **Submit** answers manually when ready
-5. **Receive** real-time feedback and scoring
-
-### Reviewing Results
-
-1. **View** comprehensive feedback breakdown
-2. **Analyze** scores across multiple categories
-3. **Identify** strengths and areas for improvement
-4. **Track** progress over multiple interviews
-
-## 📁 Project Structure
+## Project structure
 
 ```
 prepora/
-├── app/                           # Next.js application
-│   ├── (auth)/                   # Authentication pages
-│   │   ├── sign-in/page.tsx      # Sign in form
-│   │   └── sign-up/page.tsx      # Sign up form
-│   ├── (root)/                   # Protected pages
-│   │   ├── interview/            # Interview management
-│   │   │   ├── page.tsx          # Interview creation
-│   │   │   └── [id]/             # Specific interview
-│   │   │       ├── page.tsx      # Interview interface
-│   │   │       └── feedback/     # Results and feedback
-│   │   └── page.tsx              # Dashboard
-│   ├── api/                      # API endpoints
-│   │   ├── interview/            # Interview APIs
-│   │   └── tts/                  # Text-to-speech API
-│   └── layout.tsx                # Root layout
-├── components/                    # React components
-│   ├── ui/                       # UI components (shadcn/ui)
-│   ├── VoiceInterview.tsx        # Voice interview interface
-│   ├── InterviewForm.tsx         # Interview creation form
-│   └── InterviewWrapper.tsx      # Interview wrapper component
-├── lib/                          # Utility libraries
-│   ├── actions/                  # Server actions
-│   │   ├── auth.action.ts        # Authentication actions
-│   │   └── general.action.ts     # General database actions
-│   ├── utils.ts                  # Utility functions
-│   └── vapi.sdk.ts               # Vapi SDK (legacy)
-├── ml_models/                    # Python ML scripts
-│   ├── interview_predictor.py    # Interview scoring model
-│   ├── question_recommender.py   # Question generation model
-│   ├── speech_analyzer.py        # Speech analysis model
-│   ├── data_preprocessor.py      # Data preprocessing utilities
-│   └── requirements.txt          # Python dependencies
-├── firebase/                     # Firebase configuration
-│   ├── admin.ts                  # Admin SDK setup
-│   └── client.ts                 # Client SDK setup
-├── types/                        # TypeScript definitions
-│   └── index.d.ts                # Global type definitions
-├── constants/                     # Application constants
-│   └── index.ts                  # Constants and configurations
-└── public/                       # Static assets
-    ├── covers/                   # Interview cover images
-    ├── ai-avatar.png             # AI interviewer avatar
-    └── logo.svg                  # Application logo
+├── app/
+│   ├── (auth)/                 sign-in / sign-up
+│   ├── (root)/                 dashboard, interview creation, interview + feedback pages
+│   └── api/
+│       ├── interview/generate  ML question generation
+│       ├── feedback/generate   speech analysis + outcome prediction
+│       ├── ml/                 direct model endpoints
+│       ├── deepgram/           speech-to-text and text-to-speech
+│       └── tts/                ElevenLabs text-to-speech
+├── components/                 VoiceInterview, InterviewForm, UI components
+├── lib/                        server actions and utilities
+├── firebase/                   client + admin SDK setup
+├── ml_models/                  Python models, training and inference scripts
+├── dataset/                    training data (questions + candidate records)
+└── types/, constants/, public/
 ```
-
-## 🤝 Contributing
-
-We welcome contributions to Prepora! Here's how you can help:
-
-### Development Setup
-
-1. Fork the repository
-2. Create a feature branch: `git checkout -b feature/amazing-feature`
-3. Make your changes
-4. Test thoroughly
-5. Commit your changes: `git commit -m 'Add amazing feature'`
-6. Push to the branch: `git push origin feature/amazing-feature`
-7. Open a Pull Request
-
-### Code Standards
-
-- Follow TypeScript best practices
-- Use ESLint for code quality
-- Write meaningful commit messages
-- Test your changes before submitting
-
-### Areas for Contribution
-
-- **ML Model Improvements**: Enhance question generation and speech analysis
-- **UI/UX Enhancements**: Improve user interface and experience
-- **Performance Optimization**: Optimize API calls and rendering
-- **Testing**: Add unit and integration tests
-- **Documentation**: Improve code documentation and guides
-
-## 📄 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
-## 🙏 Acknowledgments
-
-- **ElevenLabs** for high-quality text-to-speech technology
-- **Firebase** for robust backend infrastructure
-- **Next.js** team for the excellent React framework
-- **Tailwind CSS** for the utility-first CSS framework
-- **shadcn/ui** for beautiful, accessible components
-
-## 📞 Support
-
-If you encounter any issues or have questions:
-
-1. **Check** the existing issues in the repository
-2. **Create** a new issue with detailed information
-3. **Join** our community discussions
-4. **Review** the documentation and troubleshooting guides
-
----
-
-<div align="center">
-  <p><strong>Built with ❤️ for better interview preparation</strong></p>
-  <p>Star this repository if it helped you!</p>
-      </div>
